@@ -53,3 +53,7 @@ It may work with other OpenAI-compatible servers, but only Neutrino-2 has been t
 - Token counts sent before a reply are estimates (about 4 characters per token).
 - Large prompts are slow. On the Mac above, a first reply took 22 seconds with 12,700 input tokens and 158 seconds with 68,600. Follow-up steps took 1 to 3 seconds.
 - Testing so far is light: one small bug fix and one long-prompt lookup. Review the model's edits.
+
+## License
+
+[MIT](LICENSE). This covers the bridge only, not the Neutrino-2 model.

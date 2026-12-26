@@ -1,0 +1,27 @@
+#!/bin/bash
+# Runs Claude Code on the local Neutrino-2 model, for this terminal session only.
+# Usage: claude-neutrino [any claude arguments]
+here="$(cd "$(dirname "$0")" && pwd)"
+logs="$(mktemp -d)"
+pids=()
+trap 'for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done' EXIT
+if lsof -nP -iTCP:8000 -iTCP:8010 -sTCP:LISTEN >/dev/null; then
+  echo "Port 8000 or 8010 is already in use. Close that program first." >&2; exit 1
+fi
+echo "Starting Neutrino-2 (logs: $logs)" >&2
+"$HOME/.local/bin/fermion" serve neutrino-2 --ctx 131k >"$logs/server.log" 2>&1 & pids+=($!)
+python3 "$here/neutrino_bridge.py" >"$logs/bridge.log" 2>&1 & pids+=($!)
+for _ in $(seq 1 90); do
+  curl -sf http://127.0.0.1:8000/v1/models >/dev/null && ready=1 && break
+  sleep 1
+done
+[ -n "$ready" ] || { echo "Neutrino-2 did not start:" >&2; tail -20 "$logs/server.log" >&2; exit 1; }
+unset ANTHROPIC_API_KEY
+export ANTHROPIC_BASE_URL=http://127.0.0.1:8010 ANTHROPIC_AUTH_TOKEN=local
+export ANTHROPIC_MODEL=neutrino-2 ANTHROPIC_DEFAULT_HAIKU_MODEL=neutrino-2
+export ANTHROPIC_DEFAULT_SONNET_MODEL=neutrino-2 ANTHROPIC_DEFAULT_OPUS_MODEL=neutrino-2
+export CLAUDE_CODE_SUBAGENT_MODEL=neutrino-2
+export CLAUDE_CODE_MAX_OUTPUT_TOKENS=8192 CLAUDE_CODE_MAX_CONTEXT_TOKENS=131072
+export CLAUDE_CODE_AUTO_COMPACT_WINDOW=110000
+export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1
+claude "$@"
